@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snowflake Intelligence Dashboard</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <img src="/static/images/neptune-logo.png" alt="Neptune" class="logo-img">
+                </div>
+            </div>
+
+            <!-- Connection Status (always visible) -->
+            <div class="sidebar-section">
+                <h3 class="section-title">Connection</h3>
+                <div id="connection-status" class="connection-status disconnected">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Checking...</span>
+                </div>
+                
+                <!-- Connection Form (hidden in SPCS) -->
+                <form id="connection-form" class="connection-form hidden">
+                    <div class="form-group">
+                        <label for="account">Account</label>
+                        <input type="text" id="account" name="account" placeholder="org-account" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="user">User</label>
+                        <input type="text" id="user" name="user" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="password">Password</label>
+                        <input type="password" id="password" name="password" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="warehouse">Warehouse</label>
+                        <input type="text" id="warehouse" name="warehouse" value="COMPUTE_WH" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="database">Database</label>
+                        <input type="text" id="database" name="database" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="schema">Schema</label>
+                        <input type="text" id="schema" name="schema" value="PUBLIC" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="role">Role (optional)</label>
+                        <input type="text" id="role" name="role" placeholder="ACCOUNTADMIN">
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="connect-btn">Connect</button>
+                </form>
+                
+                <!-- Connected Info -->
+                <div id="connected-info" class="connected-info hidden">
+                    <div class="info-row"><span>Account:</span><span id="info-account"></span></div>
+                    <div class="info-row"><span>User:</span><span id="info-user"></span></div>
+                    <div class="info-row"><span>Role:</span><span id="info-role"></span></div>
+                    <div id="spcs-badge" class="spcs-badge hidden">🔒 SPCS Secured</div>
+                    <button class="btn btn-secondary" id="disconnect-btn">Disconnect</button>
+                </div>
+            </div>
+
+            <!-- Agent/Model Selection -->
+            <div class="sidebar-section" id="model-section">
+                <h3 class="section-title">Intelligence Agent</h3>
+                <div class="form-group">
+                    <label for="agent-select">Select Agent</label>
+                    <select id="agent-select" class="agent-select">
+                        <option value="">-- Select an Agent --</option>
+                    </select>
+                </div>
+                <div id="agent-loading" class="agent-loading hidden">
+                    <span class="mini-spinner"></span> Loading agents...
+                </div>
+                <button class="btn btn-secondary btn-small" id="refresh-agents-btn">🔄 Refresh</button>
+                
+                <!-- Manual path input (collapsed by default) -->
+                <details class="manual-path-details">
+                    <summary>Manual Path</summary>
+                    <div class="form-group">
+                        <input type="text" id="semantic-model" placeholder="@db.schema.stage/model.yaml">
+                    </div>
+                </details>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Query Section -->
+            <div class="query-section">
+                <div class="query-header">
+                    <h2>Ask a Question</h2>
+                    <div class="query-mode-toggle">
+                        <button class="mode-btn active" data-mode="cortex">🤖 AI Agent</button>
+                        <button class="mode-btn" data-mode="direct">📝 Direct SQL</button>
+                    </div>
+                </div>
+                <div class="query-input-container">
+                    <textarea id="query-input" placeholder="Enter your question or SQL query..." rows="3"></textarea>
+                    <button class="btn btn-primary btn-large" id="run-query-btn">
+                        <span class="btn-icon">▶</span>
+                        Run Query
+                    </button>
+                </div>
+            </div>
+
+            <!-- Results Section -->
+            <div class="results-section" id="results-section">
+                <!-- Summary Cards -->
+                <div class="summary-cards" id="summary-cards"></div>
+
+                <!-- View Tabs -->
+                <div class="view-tabs" id="view-tabs">
+                    <button class="tab-btn active" data-view="tree">🌲 Hierarchy</button>
+                    <button class="tab-btn" data-view="table">📋 Table</button>
+                </div>
+
+                <!-- Tree View -->
+                <div class="view-container" id="tree-view">
+                    <div class="tree-table" id="tree-table"></div>
+                </div>
+
+                <!-- Table View -->
+                <div class="view-container hidden" id="table-view">
+                    <table class="data-table" id="data-table">
+                        <thead></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <!-- SQL Display -->
+                <div class="sql-display" id="sql-display">
+                    <div class="sql-header">
+                        <span>Generated SQL</span>
+                        <button class="copy-btn" id="copy-sql-btn">📋 Copy</button>
+                    </div>
+                    <pre><code id="sql-code"></code></pre>
+                </div>
+            </div>
+
+            <!-- Loading Overlay -->
+            <div class="loading-overlay hidden" id="loading-overlay">
+                <div class="spinner"></div>
+                <p>Processing query...</p>
+            </div>
+
+            <!-- Empty State -->
+            <div class="empty-state" id="empty-state">
+                <div class="empty-icon">🔍</div>
+                <h3>Ready to Query</h3>
+                <p id="empty-state-message">Select an agent and ask a question</p>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

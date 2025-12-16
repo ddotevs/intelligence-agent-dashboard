@@ -1,0 +1,48 @@
+# Snowflake Intelligence Dashboard - Docker Compose
+# For local development and testing
+
+version: '3.8'
+
+services:
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      # Optional: Set these for auto-connect on startup
+      # SNOWFLAKE_ACCOUNT: your-account
+      # SNOWFLAKE_USER: your-user
+      # SNOWFLAKE_PASSWORD: your-password
+      # SNOWFLAKE_WAREHOUSE: COMPUTE_WH
+      # SNOWFLAKE_DATABASE: your-database
+      # SNOWFLAKE_SCHEMA: PUBLIC
+      # SNOWFLAKE_ROLE: ACCOUNTADMIN
+      
+      # Development settings
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      # Mount for hot reload during development
+      - ./app:/app/app:ro
+      - ./static:/app/static:ro
+      - ./templates:/app/templates:ro
+    restart: unless-stopped
+
+  # Optional: Development with hot reload
+  dashboard-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8000"
+    environment:
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./app:/app/app
+      - ./static:/app/static
+      - ./templates:/app/templates
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    profiles:
+      - dev
+

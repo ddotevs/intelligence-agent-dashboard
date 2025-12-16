@@ -1,0 +1,109 @@
+-- Snowflake Intelligence Dashboard - SPCS Service Definition
+-- Run these commands in Snowflake to deploy
+
+-- ============================================
+-- 1. CREATE REQUIRED OBJECTS
+-- ============================================
+
+-- Create database and schema for the service (if not exists)
+CREATE DATABASE IF NOT EXISTS INTELLIGENCE_DASHBOARD;
+USE DATABASE INTELLIGENCE_DASHBOARD;
+CREATE SCHEMA IF NOT EXISTS APP;
+USE SCHEMA APP;
+
+-- Create compute pool for containers
+CREATE COMPUTE POOL IF NOT EXISTS DASHBOARD_POOL
+    MIN_NODES = 1
+    MAX_NODES = 2
+    INSTANCE_FAMILY = CPU_X64_XS
+    AUTO_RESUME = TRUE
+    AUTO_SUSPEND_SECS = 300;
+
+-- Create image repository
+CREATE IMAGE REPOSITORY IF NOT EXISTS DASHBOARD_REPO;
+
+-- Get repository URL (run this and note the output)
+SHOW IMAGE REPOSITORIES;
+-- Output will show: <org>-<account>.registry.snowflakecomputing.com/intelligence_dashboard/app/dashboard_repo
+
+-- ============================================
+-- 2. PUSH DOCKER IMAGE
+-- ============================================
+-- Run these commands from your local terminal:
+--
+-- # Login to Snowflake registry
+-- docker login <org>-<account>.registry.snowflakecomputing.com -u <username>
+--
+-- # Build and tag the image
+-- docker build -t intelligence-dashboard:latest .
+-- docker tag intelligence-dashboard:latest <org>-<account>.registry.snowflakecomputing.com/intelligence_dashboard/app/dashboard_repo/dashboard:latest
+--
+-- # Push to Snowflake
+-- docker push <org>-<account>.registry.snowflakecomputing.com/intelligence_dashboard/app/dashboard_repo/dashboard:latest
+
+-- ============================================
+-- 3. CREATE SERVICE
+-- ============================================
+
+-- Create the service specification
+CREATE SERVICE IF NOT EXISTS INTELLIGENCE_DASHBOARD_SERVICE
+    IN COMPUTE POOL DASHBOARD_POOL
+    FROM SPECIFICATION $$
+    spec:
+      containers:
+        - name: dashboard
+          image: /intelligence_dashboard/app/dashboard_repo/dashboard:latest
+          env:
+            SNOWFLAKE_WAREHOUSE: COMPUTE_WH
+          resources:
+            requests:
+              cpu: 0.5
+              memory: 1Gi
+            limits:
+              cpu: 1
+              memory: 2Gi
+      endpoints:
+        - name: dashboard
+          port: 8000
+          public: true
+    $$
+    MIN_INSTANCES = 1
+    MAX_INSTANCES = 2;
+
+-- ============================================
+-- 4. CHECK SERVICE STATUS
+-- ============================================
+
+-- Check service status
+SHOW SERVICES;
+DESCRIBE SERVICE INTELLIGENCE_DASHBOARD_SERVICE;
+
+-- Get service logs
+SELECT SYSTEM$GET_SERVICE_LOGS('INTELLIGENCE_DASHBOARD_SERVICE', 0, 'dashboard');
+
+-- Get the public endpoint URL
+SHOW ENDPOINTS IN SERVICE INTELLIGENCE_DASHBOARD_SERVICE;
+
+-- ============================================
+-- 5. GRANT ACCESS (Optional)
+-- ============================================
+
+-- Grant access to other roles
+GRANT USAGE ON SERVICE INTELLIGENCE_DASHBOARD_SERVICE TO ROLE <role_name>;
+
+-- ============================================
+-- 6. MANAGEMENT COMMANDS
+-- ============================================
+
+-- Suspend service (to save costs)
+ALTER SERVICE INTELLIGENCE_DASHBOARD_SERVICE SUSPEND;
+
+-- Resume service
+ALTER SERVICE INTELLIGENCE_DASHBOARD_SERVICE RESUME;
+
+-- Drop service
+-- DROP SERVICE INTELLIGENCE_DASHBOARD_SERVICE;
+
+-- Drop compute pool
+-- DROP COMPUTE POOL DASHBOARD_POOL;
+

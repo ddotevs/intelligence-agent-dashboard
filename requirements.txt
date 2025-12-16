@@ -1,0 +1,16 @@
+# Snowflake Intelligence Dashboard - Dependencies
+
+# Web framework
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+
+# Templates
+jinja2==3.1.3
+
+# Snowflake
+snowflake-connector-python==3.6.0
+
+# Utilities
+python-multipart==0.0.6
+pydantic==2.5.3
+
